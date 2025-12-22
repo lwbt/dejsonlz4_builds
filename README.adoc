@@ -1,0 +1,49 @@
+= dejsonlz4 pre-built binaries
+:hide-uri-scheme:
+// Enable keyboard macros
+:experimental:
+:toc:
+:toclevels: 4
+:icons: font
+:note-caption: ℹ️
+:tip-caption: 💡
+:warning-caption: ⚠️
+:caution-caption: 🔥
+:important-caption: ❗
+
+== About
+
+Original repo: https://github.com/avih/dejsonlz4
+
+== Why?
+
+I used this tool in the past when I had some problems with Firefox and I wondered why there are no pre-built binaries, because the last thing in that situation was to install a bunch of development packages. So here it is.
+
+NOTE: At the moment this is only build from the latest Ubuntu GitHub Runner image for x86_64.
+
+== Installation and usage
+
+For use with https://mise.jdx.dev/getting-started.html or just download it manually from the releases page.
+
+.Install:
+[source,bash]
+----
+MISE_GITHUB_GITHUB_ATTESTATIONS=false mise use github:lwbt/dejsonlz4_builds[rename_exe="dejsonlz4"]
+----
+
+Eventually you need to change the directory (`cd ..; cd -`) to read the updated `mise.toml` file.
+
+.Test if it is working:
+[source,bash]
+----
+dejsonlz4 -h
+----
+
+.Expected result:
+----
+❯ dejsonlz4
+Usage: dejsonlz4 [-h] IN_FILE [OUT_FILE]
+   -h  Display this help and exit.
+Decompress Mozilla bookmarks backup file IN_FILE to OUT_FILE.
+If OUT_FILE is '-' or missing, decompress to standard output.
+----

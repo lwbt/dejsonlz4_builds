@@ -1,0 +1,156 @@
+# cspell:ignore riscv64 zizmor
+name: Build Binaries
+on:
+  #schedule:
+  #  - cron: '0 0/3 * * *'
+  workflow_dispatch:
+env:
+  SOFTWARE_NAME: "dejsonlz4"
+  FILE_NAME: "dejsonlz4"
+  REPO: "avih/dejsonlz4"
+  # TODO: If you have forked or copied this code you need to change to your repository here.
+  REPO_SMALL: "lwbt/dejsonlz4_builds"
+  GIT_AUTHOR_NAME: "lwbt"
+  GIT_AUTHOR_EMAIL: "lwbt_pipeline@github.com"
+jobs:
+  check-versions:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      TAG: ${{ steps.tag.outputs.TAG }}
+      TAG_SMALL: ${{ steps.tag_small.outputs.TAG_SMALL }}
+    steps:
+      - name: Get latest ${{ env.SOFTWARE_NAME }} tag
+        id: tag
+        run: |
+          latest_tag=$(
+            curl -s "https://api.github.com/repos/${REPO}/releases/latest" \
+              | jq -r '.tag_name'
+          )
+          echo "TAG=$latest_tag" >> "$GITHUB_OUTPUT"
+          echo "Latest ${SOFTWARE_NAME} Tag: $latest_tag"
+        env:
+          SOFTWARE_NAME: ${{ env.SOFTWARE_NAME }}
+          REPO: ${{ env.REPO }}
+      - name: Get latest ${{ env.SOFTWARE_NAME }} Small tag
+        id: tag_small
+        run: |
+          latest_tag=$(
+            curl -s "https://api.github.com/repos/${REPO_SMALL}/releases/latest" \
+              | jq -r '.tag_name' || echo ""
+          )
+          echo "TAG_SMALL=$latest_tag" >> "$GITHUB_OUTPUT"
+          echo "Latest ${SOFTWARE_NAME} Small Tag: $latest_tag"
+        env:
+          SOFTWARE_NAME: ${{ env.SOFTWARE_NAME }}
+          REPO_SMALL: ${{ env.REPO_SMALL }}
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    needs: check-versions
+    if: needs.check-versions.outputs.TAG_SMALL != needs.check-versions.outputs.TAG
+    env:
+      TAG: ${{ needs.check-versions.outputs.TAG }}
+    strategy:
+      matrix:
+        go-version: [stable]
+        os: [linux]
+        platform:
+          - amd64
+          #- arm
+          #- arm64
+          #- mips
+          #- riscv64
+    steps:
+      - name: Checkout ${{ env.SOFTWARE_NAME }} repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.REPO }}
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - name: Install required packages
+        run: |
+          sudo apt update
+          sudo apt install -y build-essential
+      - name: Compile
+        run: |
+          gcc -Wall -o "${FILE_NAME}-${{ matrix.os }}-${{ matrix.platform }}" src/dejsonlz4.c src/lz4.c
+        env:
+          FILE_NAME: ${{ env.FILE_NAME }}
+      - name: Upload built binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.FILE_NAME }}-${{ matrix.os }}-${{ matrix.platform }}
+          path: ./${{ env.FILE_NAME }}-${{ matrix.os }}-${{ matrix.platform }}
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    needs:
+      - build
+      - check-versions
+    if: needs.check-versions.outputs.TAG_SMALL != needs.check-versions.outputs.TAG
+    env:
+      TAG: ${{ needs.check-versions.outputs.TAG }}
+    steps:
+      - name: Download built binaries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ${{ env.FILE_NAME }}-*
+      - name: Moving files
+        run: |
+          for dir in "${FILE_NAME}-"*; do
+            mv -v "${dir}" "${dir}.d"
+            mv -v "${dir}.d/${FILE_NAME}-"* .
+            rmdir -v "${dir}.d"
+          done
+          # NOTE: upx: tailscaled-linux-riscv64: UnknownExecutableFormatException
+          #mv -v "${FILE_NAME}-linux-riscv64" "${FILE_NAME}-linux-riscv64-uncompressed"
+          #gzip "${FILE_NAME}-linux-riscv64-uncompressed"
+          chmod -v +x "${FILE_NAME}-"*
+        env:
+          FILE_NAME: ${{ env.FILE_NAME }}
+      - name: Create checksums
+        run: |
+          sha256sum "${FILE_NAME}-"* > "checksums.txt"
+        env:
+          FILE_NAME: ${{ env.FILE_NAME }}
+      - name: Checkout ${{ env.SOFTWARE_NAME }} Small repository
+        uses: actions/checkout@v4
+        with:
+          path: tools
+          # TODO: Need to investigate what to do to pacify zizmor checks and
+          # also be able to set the tag. There may even be a better way than
+          # the script used below.
+          #persist-credentials: false
+      - name: Create tag in ${{ env.SOFTWARE_NAME }} Small repository
+        run: |
+          cd tools
+          if git rev-parse --quiet --verify "refs/tags/${TAG}"; then
+            echo "Tag already exists"
+            exit 0
+          else
+            echo "Tag does not exist, creating"
+            git tag "${TAG}"
+            git push --tags
+          fi
+        env:
+          TAG: ${{ env.TAG }}
+      - name: Create Release
+        uses: ncipollo/release-action@2c591bcc8ecdcd2db72b97d6147f871fcd833ba5 # v1.14.0
+        with:
+          name: ${{ env.SOFTWARE_NAME }} ${{ env.TAG }}
+          tag: ${{ env.TAG }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+          draft: false
+          prerelease: false
+          #allowupdates: true
+          artifacts: |
+            ${{ env.FILE_NAME }}-*
+            checksums.txt
+          body: |
+            ${{ env.SOFTWARE_NAME }} build ${{ env.TAG }}
+
+            For a complete changelog go to https://github.com/${{ env.REPO }}/releases/tag/${{ env.TAG }}
