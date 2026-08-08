@@ -19,7 +19,7 @@ Original repo: https://github.com/avih/dejsonlz4
 
 I used this tool in the past when I had some problems with Firefox and I wondered why there are no pre-built binaries, because the last thing in that situation was to install a bunch of development packages. So here it is.
 
-NOTE: At the moment this is only build from the latest Ubuntu GitHub Runner image for x86_64.
+NOTE: At the moment this is only built from the latest Ubuntu GitHub Runner image for x86_64.
 
 == Installation and usage
 
@@ -28,7 +28,8 @@ For use with https://mise.jdx.dev/getting-started.html or just download it manua
 .Install:
 [source,bash]
 ----
-MISE_GITHUB_GITHUB_ATTESTATIONS=false mise use github:lwbt/dejsonlz4_builds[rename_exe="dejsonlz4"]
+MISE_GITHUB_GITHUB_ATTESTATIONS=false \
+mise use github:lwbt/dejsonlz4_builds[rename_exe="dejsonlz4"]
 ----
 
 Eventually you need to change the directory (`cd ..; cd -`) to read the updated `mise.toml` file.
