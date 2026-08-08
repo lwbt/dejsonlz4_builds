@@ -106,9 +106,6 @@ jobs:
             mv -v "${dir}.d/${FILE_NAME}-"* .
             rmdir -v "${dir}.d"
           done
-          # NOTE: upx: tailscaled-linux-riscv64: UnknownExecutableFormatException
-          #mv -v "${FILE_NAME}-linux-riscv64" "${FILE_NAME}-linux-riscv64-uncompressed"
-          #gzip "${FILE_NAME}-linux-riscv64-uncompressed"
           chmod -v +x "${FILE_NAME}-"*
         env:
           FILE_NAME: ${{ env.FILE_NAME }}
